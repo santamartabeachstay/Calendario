@@ -1,0 +1,142 @@
+<!-- Language & Currency Toggle -->
+<div style="margin-bottom:10px; text-align:center; font-family:Arial, sans-serif;">
+  <span id="lang-switch" style="cursor:pointer; font-weight:bold; padding:5px 10px; background:#f0f0f0; border-radius:5px;">ESP | EN</span> 
+  <span id="currency-switch" style="cursor:pointer; font-weight:bold; padding:5px 10px; background:#f0f0f0; border-radius:5px; margin-left:10px;">COP | USD | CAD</span>
+</div>
+
+<!-- Calendar Container -->
+<div id="calendar" style="max-width:900px;margin:auto; font-family:Arial, sans-serif;"></div>
+
+<!-- Admin Login -->
+<div id="admin-login" style="margin-top:20px; text-align:center;">
+  <input type="password" id="admin-password" placeholder="Admin Password" style="padding:5px; border-radius:5px; border:1px solid #ccc;">
+  <button id="login-btn" style="padding:5px 10px; border-radius:5px; background:#0078D7; color:white; border:none;">Login</button>
+</div>
+
+<!-- Admin Panel -->
+<div id="admin-panel" style="display:none; margin-top:20px; border:1px solid #ccc; padding:15px; max-width:900px; margin:auto; box-shadow:0 2px 6px rgba(0,0,0,0.15); border-radius:8px; background:#fff;">
+  <label>Date: <input type="date" id="admin-date" style="padding:5px; border-radius:5px; border:1px solid #ccc;"></label>
+  <label>Status:
+    <select id="admin-status" style="padding:5px; border-radius:5px; border:1px solid #ccc;">
+      <option value="available">Available</option>
+      <option value="booked">Booked</option>
+      <option value="blocked">Blocked</option>
+    </select>
+  </label>
+  <label>Price: <input type="number" id="admin-price" style="padding:5px; border-radius:5px; border:1px solid #ccc;"></label>
+  <label>Email: <input type="email" id="admin-email" placeholder="Notifications Email" style="padding:5px; border-radius:5px; border:1px solid #ccc;"></label>
+  <button id="save-btn" style="padding:5px 10px; border-radius:5px; background:#28a745; color:white; border:none;">Save</button>
+  <button id="logout-btn" style="padding:5px 10px; border-radius:5px; background:#dc3545; color:white; border:none;">Logout</button>
+</div>
+
+<!-- FullCalendar CSS & JS -->
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.4/main.min.css' rel='stylesheet' />
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.4/main.min.js'></script>
+
+<style>
+.fc-daygrid-day {
+  border-radius: 5px;
+  margin: 2px;
+  transition: transform 0.15s;
+  position: relative;
+}
+.fc-daygrid-day:hover {
+  transform: scale(1.03);
+}
+.fc-daygrid-event {
+  font-weight: bold;
+  text-align: center;
+  border-radius: 5px;
+  padding: 2px 0;
+}
+.fc-daygrid-day .day-label {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  font-size: 10px;
+  font-weight: bold;
+}
+</style>
+
+<script>
+let currentLang = "es";
+let currencies = ["COP","USD","CAD"];
+let currentCurrency = "COP";
+let adminLogged = false;
+const ADMIN_PASSWORD = "yourpassword";
+
+// Initialize calendar data in localStorage if not present
+let calendarData = JSON.parse(localStorage.getItem('bookingCalendarData')) || [
+  {date:'2026-03-01',status:'available',price:5000,currency:'COP',email:''},
+  {date:'2026-03-02',status:'booked',price:6000,currency:'COP',email:''},
+  {date:'2026-03-03',status:'blocked',price:0,currency:'COP',email:''},
+];
+function saveCalendarData(){ localStorage.setItem('bookingCalendarData', JSON.stringify(calendarData)); }
+
+document.getElementById('lang-switch').addEventListener('click',function(){ currentLang = currentLang==="es"?"en":"es"; renderCalendar(); });
+document.getElementById('currency-switch').addEventListener('click',function(){ 
+  let idx = currencies.indexOf(currentCurrency);
+  currentCurrency = currencies[(idx+1)%currencies.length];
+  renderCalendar();
+});
+
+document.getElementById('login-btn').addEventListener('click',function(){
+  if(document.getElementById('admin-password').value === ADMIN_PASSWORD){
+    adminLogged=true;
+    document.getElementById('admin-panel').style.display="block";
+    alert("Admin logged in");
+  } else { alert("Wrong password"); }
+});
+document.getElementById('logout-btn').addEventListener('click',function(){
+  adminLogged=false;
+  document.getElementById('admin-panel').style.display="none";
+  alert("Logged out");
+});
+
+function renderCalendar(){
+  const calendarEl = document.getElementById('calendar');
+  calendarEl.innerHTML = "";
+
+  let calendar = new FullCalendar.Calendar(calendarEl,{
+    initialView:'dayGridMonth',
+    locale: currentLang==="es"?"es":"en",
+    events: calendarData.map(ev=>({
+      title: ev.status==="available"?`${ev.price} ${currentCurrency}`:ev.status,
+      start: ev.date,
+      color: ev.status==="available"?"green":ev.status==="booked"?"red":"grey",
+      extendedProps: {status:ev.status, price:ev.price}
+    })),
+    eventDidMount: function(info){
+      let label = document.createElement('div');
+      label.className="day-label";
+      label.innerText= info.event.extendedProps.status==="available" ? (currentLang==="es"?"Disponible":"Available") 
+                       : info.event.extendedProps.status==="booked" ? (currentLang==="es"?"Reservado":"Booked")
+                       : (currentLang==="es"?"Cerrado":"Closed");
+      info.el.appendChild(label);
+      info.el.title = `${label.innerText} - ${info.event.extendedProps.price} ${currentCurrency}`;
+    },
+    dateClick:function(info){
+      if(adminLogged){ document.getElementById('admin-date').value=info.dateStr; }
+    }
+  });
+  calendar.render();
+}
+
+document.getElementById('save-btn').addEventListener('click',function(){
+  if(!adminLogged) return;
+  const date = document.getElementById('admin-date').value;
+  const status = document.getElementById('admin-status').value;
+  const price = parseFloat(document.getElementById('admin-price').value)||0;
+  const email = document.getElementById('admin-email').value;
+
+  const idx = calendarData.findIndex(e=>e.date===date);
+  if(idx>=0){ calendarData[idx]={date,status,price,currency:currentCurrency,email}; }
+  else{ calendarData.push({date,status,price,currency:currentCurrency,email}); }
+  
+  saveCalendarData();
+  renderCalendar();
+  alert("Saved!");
+});
+
+renderCalendar();
+</script>
